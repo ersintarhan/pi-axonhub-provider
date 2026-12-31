@@ -1,0 +1,19 @@
+{
+  "name": "pi-axonhub-provider",
+  "version": "0.1.0",
+  "description": "AxonHub provider for Pi: dynamic model discovery, /login (API format + base URL + key), and trace/session affinity.",
+  "keywords": ["pi-package", "axonhub", "pi", "provider"],
+  "license": "MIT",
+  "type": "module",
+  "files": ["extensions", "src", "README.md", "LICENSE"],
+  "pi": {
+    "extensions": ["./extensions/axonhub.ts"]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": ">=1.12.0 <2.0.0",
+    "@earendil-works/pi-coding-agent": ">=1.12.0 <2.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  }
+}
