@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { modelBaseUrl, modelsUrl, normalizeBaseUrl, parseFormat } from "../src/format.ts";
 
-test("normalizeBaseUrl strips trailing slash and pasted protocol suffix", () => {
+test("normalizeBaseUrl strips trailing slashes and pasted protocol suffixes", () => {
 	assert.equal(normalizeBaseUrl("http://localhost:8090/"), "http://localhost:8090");
 	assert.equal(normalizeBaseUrl("http://localhost:8090/v1"), "http://localhost:8090");
 	assert.equal(normalizeBaseUrl("http://localhost:8090/anthropic/"), "http://localhost:8090");
+	// stacked suffixes, e.g. a pasted anthropic endpoint
+	assert.equal(normalizeBaseUrl("https://h/anthropic/v1"), "https://h");
+	assert.equal(normalizeBaseUrl("https://h/v1/anthropic/v1/"), "https://h");
 	assert.equal(normalizeBaseUrl(""), "http://localhost:8090");
 });
 

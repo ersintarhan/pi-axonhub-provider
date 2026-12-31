@@ -13,7 +13,14 @@ export interface AxonHubModel {
 	max_output_tokens?: number;
 	capabilities?: { vision?: boolean; tool_call?: boolean; reasoning?: boolean };
 	modalities?: { input?: string[]; output?: string[] };
-	pricing?: { input?: number; output?: number; cache_read?: number; cache_write?: number; currency?: string; unit?: string };
+	pricing?: {
+		input?: number;
+		output?: number;
+		cache_read?: number;
+		cache_write?: number;
+		currency?: string;
+		unit?: string;
+	};
 }
 
 /**
@@ -45,6 +52,16 @@ function positive(value: number | undefined): number | undefined {
 	return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
+/**
+ * AxonHub sends rates per 1M tokens in USD. shortcut: any other unit or currency is reported as 0
+ * rather than converted — add conversion if AxonHub ever emits another unit.
+ */
+function isUsdPerMillion(pricing: AxonHubModel["pricing"]): boolean {
+	const unit = pricing?.unit;
+	const currency = pricing?.currency;
+	return (unit === undefined || unit === "per_1m_tokens") && (currency === undefined || currency === "USD");
+}
+
 function rate(value: number | undefined): number {
 	return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
 }
@@ -54,6 +71,7 @@ export function toPiModel(remote: AxonHubModel, format: Format, root: string): M
 	const vision = remote.capabilities?.vision === true || (remote.modalities?.input ?? []).includes("image");
 	const contextWindow = positive(remote.context_length) ?? 128_000;
 	const maxTokens = Math.min(positive(remote.max_output_tokens) ?? 32_000, contextWindow);
+	const pricing = isUsdPerMillion(remote.pricing) ? remote.pricing : undefined;
 	const model: Record<string, unknown> = {
 		id: remote.id,
 		name: remote.name?.trim() || remote.id,
@@ -63,10 +81,10 @@ export function toPiModel(remote: AxonHubModel, format: Format, root: string): M
 		reasoning,
 		input: vision ? ["text", "image"] : ["text"],
 		cost: {
-			input: rate(remote.pricing?.input),
-			output: rate(remote.pricing?.output),
-			cacheRead: rate(remote.pricing?.cache_read),
-			cacheWrite: rate(remote.pricing?.cache_write),
+			input: rate(pricing?.input),
+			output: rate(pricing?.output),
+			cacheRead: rate(pricing?.cache_read),
+			cacheWrite: rate(pricing?.cache_write),
 		},
 		contextWindow,
 		maxTokens,
@@ -76,9 +94,13 @@ export function toPiModel(remote: AxonHubModel, format: Format, root: string): M
 	return model as unknown as Model<Api>;
 }
 
-/** Chat models only; non-chat entries (embeddings, image, rerank) are not Pi chat models. */
-export function toPiModels(remote: AxonHubModel[], format: Format, root: string): Model<Api>[] {
+/** Chat models only; non-chat entries (embeddings, image, rerank) and malformed rows are dropped. */
+export function toPiModels(remote: unknown[], format: Format, root: string): Model<Api>[] {
 	return remote
-		.filter((m) => typeof m.id === "string" && m.id.length > 0 && (m.type ?? "chat") === "chat")
+		.filter((entry): entry is AxonHubModel => {
+			if (typeof entry !== "object" || entry === null) return false;
+			const model = entry as Partial<AxonHubModel>;
+			return typeof model.id === "string" && model.id.length > 0 && (model.type ?? "chat") === "chat";
+		})
 		.map((m) => toPiModel(m, format, root));
 }

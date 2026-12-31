@@ -1,4 +1,4 @@
-import type { Credential, RefreshModelsContext } from "@earendil-works/pi-ai/compat";
+import type { Credential } from "@earendil-works/pi-ai/compat";
 import { DEFAULT_BASE_URL, DEFAULT_FORMAT, ENV_API_KEY, ENV_BASE_URL, ENV_FORMAT, type Format } from "./constants.ts";
 import { modelBaseUrl, modelsUrl, normalizeBaseUrl, parseFormat } from "./format.ts";
 
@@ -109,8 +109,4 @@ export function axonHubApiKeyAuth() {
 			};
 		},
 	};
-}
-
-export function refreshContextSettings(context: RefreshModelsContext): AxonHubSettings {
-	return settingsFrom(context.credential);
 }

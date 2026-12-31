@@ -10,7 +10,7 @@ const remote: AxonHubModel = {
 	max_output_tokens: 128000,
 	capabilities: { vision: true, tool_call: true, reasoning: true },
 	modalities: { input: ["text", "image"], output: ["text"] },
-	pricing: { input: 1, output: 5, cache_read: 0.05, cache_write: 1.25 },
+	pricing: { input: 1, output: 5, cache_read: 0.05, cache_write: 1.25, unit: "per_1m_tokens", currency: "USD" },
 };
 
 test("toPiModel maps card metadata to a Pi model", () => {
@@ -66,9 +66,24 @@ test("maxTokens never exceeds contextWindow", () => {
 	assert.equal(m.maxTokens, 8192);
 });
 
-test("toPiModels drops non-chat models", () => {
+test("pricing in an unknown unit/currency is dropped instead of being treated as USD per million", () => {
+	const perThousand = toPiModel(
+		{ id: "p", pricing: { input: 0.001, output: 0.002, unit: "per_1k_tokens", currency: "USD" } },
+		"anthropic-messages",
+		"https://h",
+	);
+	assert.deepEqual(perThousand.cost, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+	const eur = toPiModel(
+		{ id: "p", pricing: { input: 1, output: 2, unit: "per_1m_tokens", currency: "EUR" } },
+		"anthropic-messages",
+		"https://h",
+	);
+	assert.deepEqual(eur.cost, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+});
+
+test("toPiModels drops non-chat models and malformed entries", () => {
 	const models = toPiModels(
-		[remote, { id: "text-embedding-v3", type: "embedding" }, { id: "qwen3-rerank", type: "rerank" }],
+		[remote, null, undefined, 42, "nope", {}, { id: "" }, { id: "text-embedding-v3", type: "embedding" }, { id: "qwen3-rerank", type: "rerank" }],
 		"anthropic-messages",
 		"https://h",
 	);
